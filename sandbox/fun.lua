@@ -55,7 +55,16 @@ function fun(s)
        :gsub('"[^\n"]*"', hide)                                 -- "sigils safe in here: := *t [x for y]"
        :gsub("'[^\n']*'", hide)                                 -- 'same for single quotes'
        :gsub("%-%-[^\n]*", hide)                                -- -- line comment
-  s = s:gsub("(%f[%w]in%f[%W]%s*)%*(%b{})", "%1pairs(%2)")      -- for k,v in *{a=1}   -> in pairs({a=1})
+  -- bare loops over a name: `in` = pairs, `of` = ipairs; 1 var = value, 2 = key,value.
+  -- Needs the bare name followed by `{` (or `]` in a comprehension), so
+  -- `in pairs(t)`, `in next,t`, `in iter() do` all still pass verbatim.
+  s = s:gsub("(%f[%w]for%s+)([%w_]+%s*,%s*[%w_]+)%s+of%s+([%w_%.]+)", "%1%2 in ipairs(%3)")   -- for k,v of t
+       :gsub("(%f[%w]for%s+)([%w_]+)%s+of%s+([%w_%.]+)", "%1_,%2 in ipairs(%3)")              -- for x of t
+       :gsub("(%f[%w]for%s+)([%w_]+%s*,%s*[%w_]+)%s+in%s+([%w_%.]+)(%s*%f[{%]])", "%1%2 in pairs(%3)%4") -- for k,v in t {
+       :gsub("(%f[%w]for%s+)([%w_]+)%s+in%s+([%w_%.]+)(%s*%f[{%]])", "%1_,%2 in pairs(%3)%4")            -- for x in t {
+  s = s:gsub("(%f[%w]in%f[%W]%s*)%*(%b())", "%1pairs%2")        -- for t in *(rows or{}) -> in pairs(rows or{})
+       :gsub("(%f[%w]in%f[%W]%s*)%%(%b())", "%1ipairs%2")       -- for x in %(a or b)    -> in ipairs(a or b)
+       :gsub("(%f[%w]in%f[%W]%s*)%*(%b{})", "%1pairs(%2)")      -- for k,v in *{a=1}   -> in pairs({a=1})
        :gsub("(%f[%w]in%f[%W]%s*)%%(%b{})", "%1ipairs(%2)")     -- for x in %{10,20}   -> in ipairs({10,20})
        :gsub("(%f[%w]in%f[%W]%s*)%*([%w_%.]+)", "%1pairs(%2)")  -- for k,v in *t       -> in pairs(t)
        :gsub("(%f[%w]in%f[%W]%s*)%%([%w_%.]+)", "%1ipairs(%2)") -- for x in %d.rows    -> in ipairs(d.rows)
