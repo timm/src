@@ -4,7 +4,7 @@ SHELL := /bin/bash
 ETC := $(realpath ..)/etc
 
 help: ## show targets
-	@grep -hE '^[a-z-]+:.*## ' Makefile | \
+	@grep -hE '^[a-z0-9-]+:.*## ' Makefile | \
 	  awk -F':.*## ' '{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
 
 sh: ## bash tuned by ../etc/bashrc
@@ -18,6 +18,10 @@ keys: ## REPORT_keys table; make keys S=3 FLAGS="-n1 256"
 	   for m in models/*.py small.py; do \
 	     $(PY) run.py -seed $(S) $(FLAGS) $$m; done \
 	 ) | column -s, -t
+
+keys7: ## painted nfr7 table, lo,mu(sd) per stage; make keys7 S=3
+	@for m in models/*.py small.py; do \
+	   $(PY) nfr7.py -seed $(S) $(FLAGS) $$m; done | $(PY) table7.py
 
 keys-lisp: ## same table via nfr7.lisp + rig7.lisp (truth walk)
 	@$(PY) to-lisp.py >/dev/null

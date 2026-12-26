@@ -17,6 +17,7 @@ iStar 2.0.
 
     make keys                     # the whole table, all models
     make keys-lisp                # same table via rig.lisp, ~1.3s
+    make keys7                    # nfr7 truth walk, same table, painted
     ./run.py models/CSServices.py
     ./run.py -n1 256 -seed 3 models/CSServices.py
     ./small.py                    # a theory file runs itself
