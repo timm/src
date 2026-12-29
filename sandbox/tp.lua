@@ -10,34 +10,37 @@
 local tp,hid,hide,hide1,show = {}
 
 -- .fn files -------------------------------------------------------------
---   fn f(a) body end   ->  function f(a) body end
---   fn(a) a+1 end      ->  function(a) return a+1 end
--- A function on one line, whose body is one bare expression, returns it.
-local STMT = " return if for while local do repeat break goto "
-local function word(w) return "%f[%w_]"..w.."%f[^%w_]" end
-local FN = "("..word"function".."%s*([%w_.:]*)%s*%b())([^\n]-)"
-           ..word"end"
+--   fn f(a) body od    ->  function f(a) body end
+--   fn(a) ! a+1 od     ->  function(a) return a+1 end
+--   if x do ! y od     ->  if x then return y end
+--   x,y := 1,2         ->  local x,y = 1,2
+-- So fn, od are reserved, even as fields (t.od will not load).
+-- The long words (function, return, then, end) still work.
+local KW   = {fn="function", od="end"}
+local OPEN = {["if"]="then", ["elseif"]="then",
+              ["while"]="do", ["for"]="do"}
 
-local function ret(b,    flat) -- " return", if b is one bare expression
-  flat = b:gsub("%b()",""):gsub("%b{}",""):gsub("%b[]","")
-  return (flat:find"[;\2]" or flat:find"[^=<>~]=[^=]" or b:find"^%s*$"
-          or STMT:find(" "..flat:match"^%s*([%w_]*)".." ", 1, true))
-         and "" or " return" end
+local function words(s,    todo) -- short words -> Lua's words
+  todo = {} -- what the next "do" means; innermost last
+  return (s:gsub("%f[%w_]%a+%f[^%w_]", function(w)
+    if     OPEN[w]   then todo[1+#todo] = OPEN[w]
+    elseif w=="then" then table.remove(todo)
+    elseif w=="do"   then return table.remove(todo) or "do" end
+    return KW[w] end)) end
 
-local function fns(s) -- one-line functions, innermost first; hide each
-  return s:gsub(FN, function(head,name,b)
-    if b:find(word"function") then return head..fns(b.."end") end
-    b = head..ret(b)..b.."end"
-    return hide1(b, name=="" and "\1" or "\2") end) end
+local function locals(s) -- a,b := -> local a,b =
+  return (s:gsub("([%w_][%w_,%s]*):=", function(pre,    names,x)
+    pre,names = pre:match"^(.-)([%w_]+%s*)$"
+    while pre:find",%s*$" do -- names may follow other words
+      pre,x = pre:match"^(.-)([%w_]+%s*,%s*)$"; names = x..names end
+    return pre.."local "..names.."=" end)) end
 
-function tp.fn(s,    n)
-  s = hide(s):gsub(word"fn", "function")
-  repeat n = #hid; s = fns(s) until n == #hid
-  return show(s) end
+function tp.fn(s)
+  return show((locals(words(hide(s))):gsub("!", " return "))) end
 
 -- generic shell ---------------------------------------------------------
-function hide1(x,m) -- x -> a mark: \1n\1 (or \2n\2, for a statement)
-  m = m or "\1"; hid[1+#hid] = x; return m..#hid..m end
+function hide1(x) -- x -> a mark: \1n\1
+  hid[1+#hid] = x; return "\1"..#hid.."\1" end
 
 function hide(s) -- strings, comments -> marks: safe from any gsub
   hid = {}
@@ -46,7 +49,7 @@ function hide(s) -- strings, comments -> marks: safe from any gsub
            :gsub("%-%-[^\n]*",hide1)) end
 
 function show(s,    n) -- put back what was hidden (marks may nest)
-  repeat s,n = s:gsub("[\1\2](%d+)[\1\2]",
+  repeat s,n = s:gsub("\1(%d+)\1",
                       function(i) return hid[tonumber(i)] end) until n==0
   return s end
 
